@@ -2,7 +2,7 @@
 Free-to-use mobile credit card planner. Start with the [requirements](docs/product.md), [architecture](docs/architecture.md), [data model](docs/schema.md), [roadmap](docs/roadmap.md) and [acceptance tests](docs/acceptance.md).
 
 ## Local setup
-Use .NET 10 SDK and Node 24. From the `Paydown` directory run the following in PowerShell.
+Use .NET 10 SDK and Node 24. From the repository root run the following in PowerShell.
 
 ```powershell
 dotnet run --project tests
@@ -15,9 +15,9 @@ Set-Location ..
 
 The web build writes to api/wwwroot. Serve it through ASP.NET Core. Database tests use disposable PGlite with a mock Auth schema and simulated user IDs.
 
-1. Create a dedicated Supabase project. Run [schema.sql](schema.sql) once in its SQL editor. Enable the Data API for public and email authentication. Disable anonymous sign-ins.
+1. Only for a new empty project, run [schema.sql](schema.sql) once. Keep sterling_private outside the Data API exposed schemas. Enable public schema access and email authentication. Disable anonymous sign-ins.
 2. Enable email/password signup and Confirm email. In Supabase Auth, set a minimum password length of 15 and enable leaked password protection if available. Configure both Confirm signup and Magic Link [email templates](https://supabase.com/docs/guides/auth/auth-email-passwordless) to include `{{ .Token }}` for numeric codes. Configure SMTP, code expiration and rate limits before deployment.
-3. Set the project URL and publishable key below. The browser receives this key. Never supply a secret or service role key.
+3. Use the existing ignored api/appsettings.json locally or set the environment variables below for a fresh checkout. The browser receives the publishable key. Never supply a secret or service role key.
 4. Optionally run Ollama on the API host and set OLLAMA_MODEL to an installed model name. When a user chooses a topic, inference selects a reviewed supplemental paragraph. Core lessons always work offline from the model.
 
 ```powershell
