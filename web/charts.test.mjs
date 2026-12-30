@@ -1,10 +1,49 @@
 import {chromium} from 'playwright-core'
 import {preview} from 'vite'
-import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 
-const fixture = execFileSync('dotnet',['run','--project','../tests','--','--chart-fixtures'],{encoding:'utf8'})
-const {cards,plans} = JSON.parse(fixture.trim().split('\n').at(-1))
+const cards=[
+  {slot:1,balance:10000,apr:1200,minimum:1000,ceiling:10000},
+  {slot:2,balance:3000,apr:0,minimum:1000,ceiling:90000}
+]
+const plans={
+  1500:{
+    debt:13000,usage:13,individual:{1:100,2:3.33},minimumDue:2000,suggestedBudget:2400,
+    avalanche:{status:'Shortfall',payoff:null,interest:null,rows:[],gap:500},
+    snowball:{status:'Shortfall',payoff:null,interest:null,rows:[],gap:500}
+  },
+  5000:{
+    debt:13000,usage:13,individual:{1:100,2:3.33},minimumDue:2000,suggestedBudget:2400,
+    avalanche:{
+      status:'Complete',payoff:'2026-12-01',interest:183,rows:[
+        {month:'2026-12-01',interest:100,balance:8100,paid:{1:4000,2:1000}},
+        {month:'2027-01-01',interest:81,balance:3161,paid:{1:4000,2:1020}},
+        {month:'2027-02-01',interest:2,balance:0,paid:{1:3163,2:0}}
+      ],gap:0
+    },
+    snowball:{
+      status:'Complete',payoff:'2026-12-01',interest:213,rows:[
+        {month:'2026-12-01',interest:100,balance:8100,paid:{1:2000,2:3000}},
+        {month:'2027-01-01',interest:81,balance:3181,paid:{1:4000,2:1000}},
+        {month:'2027-02-01',interest:32,balance:0,paid:{1:3181,2:32}}
+      ],gap:0
+    }
+  },
+  150:{
+    debt:13000,usage:13,individual:{1:100,2:3.33},minimumDue:2000,suggestedBudget:2400,
+    avalanche:{status:'Complete',payoff:'2026-12-01',interest:0,rows:[
+      {month:'2026-12-01',interest:0,balance:12850,paid:{1:150,2:0}}
+    ],gap:0},
+    snowball:{status:'Complete',payoff:'2026-12-01',interest:0,rows:[
+      {month:'2026-12-01',interest:0,balance:12850,paid:{1:150,2:0}}
+    ],gap:0}
+  },
+  15:{
+    debt:13000,usage:13,individual:{1:100,2:3.33},minimumDue:2000,suggestedBudget:2400,
+    avalanche:{status:'Shortfall',payoff:null,interest:null,rows:[],gap:500},
+    snowball:{status:'Shortfall',payoff:null,interest:null,rows:[],gap:500}
+  }
+}
 const server = await preview({build:{outDir:'../api/wwwroot'},preview:{host:'127.0.0.1',port:4180}})
 const browser = await chromium.launch({channel:'msedge'})
 try {

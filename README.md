@@ -53,7 +53,7 @@ The [Render Blueprint](render.yaml) defines a free Docker web service with a hea
 Use .NET 10 SDK and Node 24. From the repository root run the following in PowerShell.
 
 ```powershell
-dotnet run --project tests
+dotnet test .\tests\Checks.csproj
 Set-Location web
 npm.cmd ci
 node database.test.mjs
@@ -62,6 +62,29 @@ Set-Location ..
 ```
 
 The web build writes to api/wwwroot. Serve it through ASP.NET Core. Database tests use disposable PGlite with a mock Auth schema and simulated user IDs.
+
+## Tests
+
+From the repository root:
+
+```powershell
+dotnet test .\tests\Checks.csproj
+Set-Location web
+npm.cmd ci
+npm.cmd run test:database
+npm.cmd run test:auth
+npm.cmd run test:charts
+Set-Location ..
+```
+
+Run `npm run test` from `web` to execute the database and local browser suites.
+The live owner checks require a running API and QA credentials:
+
+```powershell
+$env:QA_EMAIL = 'owner.qa@sterlingclear.test'
+$env:QA_PASSWORD = 'REPLACE_WITH_TEST_ACCOUNT_PASSWORD'
+npm.cmd run test:owner
+```
 
 1. Only for a new empty project, run [schema.sql](schema.sql) once. Keep sterling_private outside the Data API exposed schemas. Enable public schema access and email authentication. Disable anonymous sign-ins.
 2. Enable email/password signup and Confirm email. In Supabase Auth, set a minimum password length of 15 and enable leaked password protection if available. Configure both Confirm signup and Magic Link [email templates](https://supabase.com/docs/guides/auth/auth-email-passwordless) to include `{{ .Token }}` for numeric codes. Configure SMTP, code expiration and rate limits before deployment.
