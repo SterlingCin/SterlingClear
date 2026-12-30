@@ -12,3 +12,4 @@
 | A9 | Change simulated budget and compare both schedules. Reload restores saved budget and leaves history untouched. Scores never affect estimates. |
 | A10 | Inspect outbound inference request for topic-only content. Invalid output or timeout shows reviewed text. No model response changes numbers. |
 | A11 | Reject short or mismatched new passwords. Confirm signup by email. Test password login, invalid and valid codes, and password change. Verify the old password fails and a code request for an unknown email creates no account. |
+| A12 | With A2 inputs, select month two and read $31.61 avalanche and $31.81 snowball. A $150 simulation shortens the chart to one month. A $15 simulation replaces the chart with a $5 shortfall. Reset returns to three months. Run `node charts.test.mjs` in web after building with Edge and .NET available. |

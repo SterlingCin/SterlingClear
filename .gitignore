@@ -4,3 +4,4 @@ node_modules/
 wwwroot/
 .env*
 *.user
+api/appsettings.json

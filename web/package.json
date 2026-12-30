@@ -2,7 +2,14 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc --noEmit && vite build --outDir ../api/wwwroot"
+    "build": "tsc --noEmit && vite build --outDir ../api/wwwroot",
+    "test": "npm run test:dotnet && npm run test:web",
+    "test:dotnet": "dotnet test ../tests/Checks.csproj",
+    "test:web": "npm run test:database && npm run test:auth && npm run test:charts",
+    "test:database": "node database.test.mjs",
+    "test:auth": "node auth.test.mjs",
+    "test:charts": "node charts.test.mjs",
+    "test:owner": "node owner.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.50.0",
