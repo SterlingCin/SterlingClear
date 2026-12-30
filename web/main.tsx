@@ -9,7 +9,7 @@ const db = createClient(url,key,{auth:{persistSession:false,detectSessionInUrl:f
 type Card = {slot:number,balance:number,apr:number,minimum:number,ceiling:number}
 type Row = {month:string,balance:number,interest:number,paid:Record<string,number>}
 type Plan = {status:string,payoff:string|null,interest:number|null,rows:Row[],gap:number}
-type Report = {debt:number,usage:number|null,individual:Record<string,number>,avalanche:Plan,snowball:Plan}
+type Report = {debt:number,minimumDue:number,suggestedBudget:number,usage:number|null,individual:Record<string,number>,avalanche:Plan,snowball:Plan}
 type Payment = {slot:number,amount:number,posted:string}
 type Score = {observed:string,score:number}
 const money = (value:number)=> (value/100).toLocaleString('en-US',{style:'currency',currency:'USD'})
@@ -229,7 +229,7 @@ function Dashboard(){
   const [cards,setCards]=useState<Card[]>([])
   const [payments,setPayments]=useState<Payment[]>([])
   const [scores,setScores]=useState<Score[]>([])
-  const [budget,setBudget]=useState(0)
+  const [budget,setBudget]=useState<number|null>(null)
   const [trial,setTrial]=useState<number|null>(null)
   const [report,setReport]=useState<Report>()
   const [busy,setBusy]=useState(true)
@@ -244,7 +244,7 @@ function Dashboard(){
       db.from('scores').select('observed,score').order('observed',{ascending:false}).limit(12).throwOnError()
     ])
     setCards(accounts.data)
-    setBudget(settings.data[0]?.monthly??0)
+    setBudget(settings.data[0]?.monthly??null)
     setPayments(history.data)
     setScores(results.data)
     setRevision(value=>value+1)
@@ -293,15 +293,20 @@ function Dashboard(){
     {revision>0 && <fieldset disabled={busy}>
     <section className="hero"><small>CURRENT BALANCE</small><h1>{report?money(report.debt):'...'}</h1>
     {report?.usage!=null && <><meter max="100" value={Math.min(report.usage,100)}/><p>{report.usage}% credit utilization</p></>}
-    <form key={budget} onSubmit={save('budgets')}><Amount name="monthly" label="Monthly budget including minimums ($)" value={budget}/><button>Save budget</button></form></section>
+    {report && cards.length>0 && <>
+      <h2>{budget===null?'Suggested':'Saved'} monthly budget &middot; {money(budget??report.suggestedBudget)}</h2>
+      <p>Minimums {money(report.minimumDue)}. The starting estimate adds 20% to minimums, capped at the projected amount owed. Adjust it to fit your finances.</p>
+      <a href="#paths" style={{color:'inherit'}}>Compare payoff charts</a>
+    </>}
+    <form key={budget??report?.suggestedBudget} onSubmit={save('budgets')}><Amount name="monthly" label="Monthly budget including minimums ($)" value={budget??report?.suggestedBudget}/><button>Save budget</button></form></section>
     <section key={revision}><h2>Your cards</h2><p>Enter the balance, purchase APR, minimum payment and limit from your latest statement. Use a numbered slot for each card. Never enter card numbers, SSNs or banking credentials.</p>
     {cards.map(card=><article key={card.slot}><div className="line"><b>Card {card.slot}</b>{money(card.balance)}</div>
-      <p>{card.apr/100}% APR &middot; {report?.individual[card.slot]}% used</p>
+      <p>{card.apr/100}% APR &middot; {money(card.minimum)} minimum &middot; {report?.individual[card.slot]}% used</p>
       <details><summary>Update card</summary>{edit(card.slot,card)}</details>
       {card.balance>0 && <details><summary>Record payment</summary><form onSubmit={save('payment',card.slot)}>
         <Amount name="amount" label="Already paid ($)" min={0.01} max={card.balance/100}/><button>Record</button></form></details>}</article>)}
     {cards.length<30 && <details open={!cards.length}><summary>Add a card</summary>{edit(Array.from({length:30},(_,index)=>index+1).find(slot=>!cards.some(card=>card.slot===slot))!)}</details>}</section>
-    {cards.length>0 && <><h2>Compare payoff paths</h2>
+    {cards.length>0 && <><h2 id="paths">Compare payoff paths</h2>
       <p>Starting {month(start)}. Estimates assume monthly interest, fixed APRs and minimums, and no new spending or fees. Actual statements may differ. Update balances to reconcile changes.</p>
       <section><form onSubmit={save('trial')}><Amount label="What if I paid each month ($)" name="monthly"/><button>Simulate</button></form>
       {trial!==null && <p>Previewing {money(trial)} per month <button onClick={()=>setTrial(null)}>Reset</button></p>}</section>

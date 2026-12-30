@@ -1,12 +1,14 @@
 public record Card(int Slot, long Balance, int Apr, long Minimum, long Ceiling);
-public record Input(Card[] Cards, long Monthly, DateOnly Start);
+public record Input(Card[] Cards, long? Monthly, DateOnly Start);
 public record Cycle(DateOnly Month, long Interest, long Balance, Dictionary<int,long> Paid);
 public record Plan(string Status, DateOnly? Payoff, long? Interest, List<Cycle> Rows, long Gap = 0);
-public record Report(long Debt, decimal? Usage, Dictionary<int,decimal?> Individual, Plan Avalanche, Plan Snowball);
+public record Report(long Debt, decimal? Usage, Dictionary<int,decimal?> Individual, Plan Avalanche, Plan Snowball,
+    long MinimumDue, long SuggestedBudget);
 
 public static class Planner
 {
     const long Max = 99999999;
+    static long MonthlyInterest(long balance, int apr) => (balance * apr + 60000) / 120000;
     static decimal? Usage(long debt, long limit) =>
         limit == 0 ? null : Math.Round(100m * debt / limit, 2, MidpointRounding.AwayFromZero);
 
@@ -21,12 +23,16 @@ public static class Planner
             cards.DistinctBy(card => card.Slot).Count() != cards.Length)
             throw new ArgumentException();
         var debt = cards.Sum(card => card.Balance);
+        var dues = cards.Select(card => card.Balance + MonthlyInterest(card.Balance, card.Apr)).ToArray();
+        var minimum = cards.Select((card,index) => Math.Min(card.Minimum, dues[index])).Sum();
+        var suggested = Math.Min(Max, Math.Min(dues.Sum(), (minimum * 6 + 2) / 5));
+        var monthly = input.Monthly ?? suggested;
         return new(debt, Usage(debt, cards.Sum(card => card.Ceiling)),
             cards.ToDictionary(card => card.Slot, card => Usage(card.Balance, card.Ceiling)),
-            Forecast(input, true), Forecast(input, false));
+            Forecast(input, monthly, true), Forecast(input, monthly, false), minimum, suggested);
     }
 
-    static Plan Forecast(Input input, bool avalanche)
+    static Plan Forecast(Input input, long monthly, bool avalanche)
     {
         var cards = input.Cards;
         var balances = cards.ToDictionary(card => card.Slot, card => card.Balance);
@@ -43,13 +49,13 @@ public static class Planner
             foreach (var card in cards)
             {
                 var slot = card.Slot;
-                var fee = (balances[slot] * card.Apr + 60000) / 120000;
+                var fee = MonthlyInterest(balances[slot], card.Apr);
                 charge += fee;
                 balances[slot] += fee;
                 paid[slot] = Math.Min(card.Minimum, balances[slot]);
                 balances[slot] -= paid[slot];
             }
-            var remaining = input.Monthly - paid.Values.Sum();
+            var remaining = monthly - paid.Values.Sum();
             if (remaining < 0) return new("Shortfall", null, null, rows, -remaining);
             foreach (var card in ordered)
             {

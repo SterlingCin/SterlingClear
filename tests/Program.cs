@@ -8,6 +8,13 @@ void Check(bool valid, string name)
 }
 var first = new Card(1,10000,1200,1000,10000);
 var second = new Card(2,3000,0,1000,90000);
+var automatic = Planner.Calculate(new([first,second],null,start));
+Check(automatic.MinimumDue == 2000 && automatic.SuggestedBudget == 2400 &&
+    automatic.Avalanche.Rows[0].Paid.Values.Sum() == 2400, "automatic budget");
+Check(Run(0,first).Avalanche.Gap == 1000, "explicit zero overrides suggestion");
+Check(Run(0,first with {Balance=50}).SuggestedBudget == 51, "budget capped at amount owed");
+Check(Run(0,first with {Minimum=1003}).SuggestedBudget == 1204, "budget rounding");
+Check(Run(0).SuggestedBudget == 0, "empty budget");
 if (args.Contains("--chart-fixtures"))
 {
     Console.WriteLine(JsonSerializer.Serialize(new {
