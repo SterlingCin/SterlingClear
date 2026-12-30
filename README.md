@@ -3,7 +3,7 @@ Sterling Clear is a free, mobile-first credit card repayment planner. Enter bala
 
 ## Interactive demo
 
-[Open the local demo](http://127.0.0.1:5090/) after starting it below. The demo uses three fictional cards with $7,250 in total debt. No login or database is required. Each visitor gets an independent simulation that resets on refresh.
+[Try Sterling Clear on Render](https://sterling-clear-demo.onrender.com/) with three fictional cards and $7,250 in total debt. No login or database is required. Each visitor gets an independent simulation that resets on refresh.
 
 1. Select **Compare payoff charts** and move the slider to month 12 to compare remaining balances.
 2. Try **$550** instead of the initial **$360** monthly payment. Compare estimated interest and payoff dates.
