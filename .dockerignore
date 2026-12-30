@@ -1,0 +1,13 @@
+**
+!api/
+!api/Planner.cs
+!demo/
+!demo/Demo.csproj
+!demo/Program.cs
+!web/
+!web/package.json
+!web/package-lock.json
+!web/index.html
+!web/main.tsx
+!web/style.css
+!web/tsconfig.json

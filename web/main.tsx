@@ -4,8 +4,9 @@ import {createClient, Session} from '@supabase/supabase-js'
 import './style.css'
 
 const root = createRoot(document.getElementById('root')!)
-const {url,key} = await fetch('/config').then(response=>response.json())
-const db = createClient(url,key,{auth:{persistSession:false,detectSessionInUrl:false}})
+const config = await fetch('/config').then(response=>response.json())
+const {url,key,demo} = config
+const db = demo ? null : createClient(url,key,{auth:{persistSession:false,detectSessionInUrl:false}})
 type Card = {slot:number,balance:number,apr:number,minimum:number,ceiling:number}
 type Row = {month:string,balance:number,interest:number,paid:Record<string,number>}
 type Plan = {status:string,payoff:string|null,interest:number|null,rows:Row[],gap:number}
@@ -46,7 +47,7 @@ function Account({signedIn=false}:{signedIn?:boolean}){
   }
   async function submit(event:FormEvent<HTMLFormElement>){
     event.preventDefault()
-    if(busy || !configured) return
+    if(busy || !configured || !db) return
     const form=event.currentTarget
     const data=new FormData(form)
     const password=String(data.get('password')??'')
@@ -122,8 +123,9 @@ function Account({signedIn=false}:{signedIn?:boolean}){
   </section>
 }
 async function api(path:string,body?:unknown){
-  const {data}=await db.auth.getSession()
-  const result=await fetch('/api/'+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+data.session?.access_token,'Content-Type':'application/json'},body:JSON.stringify(body)})
+  const headers=new Headers({'Content-Type':'application/json'})
+  if(db) headers.set('Authorization','Bearer '+(await db.auth.getSession()).data.session?.access_token)
+  const result=await fetch('/api/'+path,{method:body?'POST':'GET',headers,body:JSON.stringify(body)})
   if(!result.ok) throw Error()
   return result.json()
 }
@@ -237,6 +239,12 @@ function Dashboard(){
   const [revision,setRevision]=useState(0)
   async function load(){
     setReport(undefined)
+    if(!db){
+      setCards(config.cards)
+      setBudget(config.monthly)
+      setRevision(1)
+      return
+    }
     const [accounts,settings,history,results]=await Promise.all([
       db.from('cards').select('slot,balance,minimum,ceiling,apr').order('slot').throwOnError(),
       db.from('budgets').select('monthly').throwOnError(),
@@ -266,6 +274,7 @@ function Dashboard(){
       setError('')
       try{
         if(kind==='trial'){setTrial(units(data,'monthly'));return}
+        if(!db) return
         if(kind==='payment'){
           await db.rpc('record_payment',{card_slot:slot,cents:units(data,'amount'),token:crypto.randomUUID()}).throwOnError()
         } else if(kind==='cards'){
@@ -291,40 +300,42 @@ function Dashboard(){
   }
   return <><p role="alert">{error}</p>{busy && <p role="status">Updating...</p>}
     {revision>0 && <fieldset disabled={busy}>
-    <section className="hero"><small>CURRENT BALANCE</small><h1>{report?money(report.debt):'...'}</h1>
+    <section className="hero"><small>{demo?'DEMO / THREE SAMPLE CARDS':'CURRENT BALANCE'}</small><h1>{report?money(report.debt):'...'}</h1>
     {report?.usage!=null && <><meter max="100" value={Math.min(report.usage,100)}/><p>{report.usage}% credit utilization</p></>}
     {report && cards.length>0 && <>
-      <h2>{budget===null?'Suggested':'Saved'} monthly budget &middot; {money(budget??report.suggestedBudget)}</h2>
-      <p>Minimums {money(report.minimumDue)}. The starting estimate adds 20% to minimums, capped at the projected amount owed. Adjust it to fit your finances.</p>
+      <h2>{demo?'Demo':budget===null?'Suggested':'Saved'} monthly budget &middot; {money(trial??budget??report.suggestedBudget)}</h2>
+      <p>Minimums {money(report.minimumDue)}. {demo?'Try a different monthly payment to see how it changes both payoff dates. Refresh to start over.':'The starting estimate adds 20% to minimums, capped at the projected amount owed. Adjust it to fit your finances.'}</p>
       <a href="#paths" style={{color:'inherit'}}>Compare payoff charts</a>
     </>}
-    <form key={budget??report?.suggestedBudget} onSubmit={save('budgets')}><Amount name="monthly" label="Monthly budget including minimums ($)" value={budget??report?.suggestedBudget}/><button>Save budget</button></form></section>
-    <section key={revision}><h2>Your cards</h2><p>Enter the balance, purchase APR, minimum payment and limit from your latest statement. Use a numbered slot for each card. Never enter card numbers, SSNs or banking credentials.</p>
+    {!demo && <form key={budget??report?.suggestedBudget} onSubmit={save('budgets')}><Amount name="monthly" label="Monthly budget including minimums ($)" value={budget??report?.suggestedBudget}/><button>Save budget</button></form>}</section>
+    <section key={revision}><h2>{demo?'Sample cards':'Your cards'}</h2>{!demo && <p>Enter the balance, purchase APR, minimum payment and limit from your latest statement. Use a numbered slot for each card. Never enter card numbers, SSNs or banking credentials.</p>}
     {cards.map(card=><article key={card.slot}><div className="line"><b>Card {card.slot}</b>{money(card.balance)}</div>
       <p>{card.apr/100}% APR &middot; {money(card.minimum)} minimum &middot; {report?.individual[card.slot]}% used</p>
-      <details><summary>Update card</summary>{edit(card.slot,card)}</details>
-      {card.balance>0 && <details><summary>Record payment</summary><form onSubmit={save('payment',card.slot)}>
+      {!demo && <details><summary>Update card</summary>{edit(card.slot,card)}</details>}
+      {!demo && card.balance>0 && <details><summary>Record payment</summary><form onSubmit={save('payment',card.slot)}>
         <Amount name="amount" label="Already paid ($)" min={0.01} max={card.balance/100}/><button>Record</button></form></details>}</article>)}
-    {cards.length<30 && <details open={!cards.length}><summary>Add a card</summary>{edit(Array.from({length:30},(_,index)=>index+1).find(slot=>!cards.some(card=>card.slot===slot))!)}</details>}</section>
+    {!demo && cards.length<30 && <details open={!cards.length}><summary>Add a card</summary>{edit(Array.from({length:30},(_,index)=>index+1).find(slot=>!cards.some(card=>card.slot===slot))!)}</details>}</section>
     {cards.length>0 && <><h2 id="paths">Compare payoff paths</h2>
       <p>Starting {month(start)}. Estimates assume monthly interest, fixed APRs and minimums, and no new spending or fees. Actual statements may differ. Update balances to reconcile changes.</p>
       <section><form onSubmit={save('trial')}><Amount label="What if I paid each month ($)" name="monthly"/><button>Simulate</button></form>
       {trial!==null && <p>Previewing {money(trial)} per month <button onClick={()=>setTrial(null)}>Reset</button></p>}</section>
       {report && <><Comparison report={report} key={revision+'-'+trial}/>
         <div className="grid"><Schedule title="Avalanche" plan={report.avalanche}/><Schedule title="Snowball" plan={report.snowball}/></div></>}</>}
-    <section><h2>Recent payments</h2>{!payments.length && <p>Record payments from your cards above.</p>}
+    {!demo && <><section><h2>Recent payments</h2>{!payments.length && <p>Record payments from your cards above.</p>}
       {payments.map((item,index)=><div className="line" key={index}>{item.posted.slice(0,10)} &middot; Card {item.slot}<b>{money(item.amount)}</b></div>)}</section>
     <section><h2>Credit score history</h2><form onSubmit={save('scores')}>
       <label>Date<input type="date" required name="observed"/></label><label>Score<input type="number" min="300" max="850" required name="score"/></label><button>Save score</button></form>
-      {scores.map(item=><p key={item.observed}>{item.observed} &middot; {item.score}<meter min="300" max="850" value={item.score}/></p>)}</section>
+      {scores.map(item=><p key={item.observed}>{item.observed} &middot; {item.score}<meter min="300" max="850" value={item.score}/></p>)}</section></>}
     <Learn/></fieldset>}</>
 }
 function App(){
   const [session,setSession]=useState<Session|null>(null)
   useEffect(()=>{
+    if(!db) return
     const {data}=db.auth.onAuthStateChange((_,current)=>setSession(current))
     return ()=>data.subscription.unsubscribe()
   },[])
+  if(!db) return <main><header>Sterling Clear</header><Dashboard/></main>
   return <main><header>Sterling Clear {session && <button onClick={()=>{setSession(null);void db.auth.signOut({scope:'local'}).finally(()=>location.reload())}}>Sign out</button>}</header>
     {session?<React.Fragment key={session.user.id}>
       <details><summary>Account security</summary><Account signedIn/></details>
