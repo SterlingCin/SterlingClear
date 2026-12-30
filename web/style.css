@@ -1,3 +1,17 @@
+.comparison{font-variant-numeric:tabular-nums}
+.comparison svg{display:block;width:100%}
+.comparison input{padding:0;accent-color:var(--pine);cursor:pointer}
+.legend,.ends,.readout div{display:flex;justify-content:space-between;flex-wrap:wrap;gap:.4rem}
+.legend,.ends,.bar{font-size:.88rem}
+.legend{margin-bottom:1rem}
+.legend span:before{content:"";display:inline-block;width:1.4rem;margin-right:.35rem;vertical-align:middle;border-top:4px solid #086653}
+.legend span+span:before{border-top:3px dashed #ac450d}
+.readout{padding:1rem;margin:1rem 0;background:#e9f3df;border-radius:1rem}
+.metric{margin:1rem 0}
+.bar{display:grid;grid-template-columns:5rem minmax(0,1fr) auto;gap:.5rem;align-items:center;margin:.5rem 0}
+.bar div{background:#e3eae4;border-radius:.5rem;overflow:hidden}
+.bar i{display:block;height:.65rem;background:#086653}
+.bar+.bar i{background:repeating-linear-gradient(120deg,#ac450d 0 5px,#dc844f 5px 8px)}
 .account{max-width:36rem;margin:auto}
 .account form{grid-template-columns:1fr}
 .account .link{background:transparent;color:inherit;text-decoration:underline;text-underline-offset:.25em;padding-inline:0;margin-right:1rem;justify-self:start}

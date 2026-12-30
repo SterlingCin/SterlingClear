@@ -127,12 +127,74 @@ async function api(path:string,body?:unknown){
   if(!result.ok) throw Error()
   return result.json()
 }
+function Comparison({report}:{report:Report}){
+  const [index,setIndex]=useState(0)
+  const {avalanche,snowball,debt}=report
+  const paths=[avalanche,snowball]
+  const count=Math.max(...paths.map(plan=>plan.rows.length))
+  if(!count) return null
+  const ceiling=Math.max(debt,...paths.flatMap(plan=>plan.rows.map(row=>row.balance)))
+  const x=(step:number)=>4+step/count*312
+  const y=(value:number)=>156-value/ceiling*148
+  const balance=(plan:Plan,step:number)=>step===0?debt:
+    plan.rows[step-1]?.balance ?? (plan.payoff?0:null)
+  const date=(step:number)=>step===0?'Today':month((avalanche.rows[step-1]??snowball.rows[step-1]).month)
+  const labels=['Avalanche','Snowball']
+  const allocations=paths.map(plan=>plan.rows[0]?.paid)
+  const slots=Object.keys(allocations[0]??{})
+  const largest=Math.max(1,...allocations.flatMap(paid=>Object.values(paid??{})))
+  function bars(title:string,values:number[],scale:number){
+    return <div className="metric"><strong>{title}</strong>
+      {values.map((value,path)=><div className="bar" key={path}>
+        <span>{labels[path]}</span><div aria-hidden="true"><i style={{width:value/scale*100+'%'}}/></div>
+        <b>{money(value)}</b>
+      </div>)}
+    </div>
+  }
+  return <section className="comparison" aria-label="Strategy comparison">
+    <small>Projected debt</small>
+    <h2>Balance over time</h2>
+    <div className="legend"><span>Avalanche</span><span>Snowball</span></div>
+    <div>{money(ceiling)}</div>
+    <svg viewBox="0 0 320 164" role="img" aria-label="Projected balances from today. Use the month slider for exact amounts.">
+      {[8,82,156].map(height=><path key={height} d={'M4 '+height+'h312'} stroke="#ccd6cb"/>)}
+      {paths.map((plan,path)=>{
+        const end=plan.payoff?count:plan.rows.length
+        const points=Array.from({length:end+1},(_,step)=>x(step)+','+y(balance(plan,step)!))
+        return <polyline key={path} points={points.join(' ')} fill="none" stroke={path?'#ac450d':'#086653'}
+          strokeWidth={path?2:3.5} strokeDasharray={path?'6 4':undefined}/>
+      })}
+      <path d={'M'+x(index)+' 4v156'} stroke="currentColor" strokeDasharray="2 2"/>
+      {paths.map((plan,path)=>{
+        const amount=balance(plan,index)
+        return amount===null?null:<circle key={path} cx={x(index)} cy={y(amount)} r={path?2:4} fill={path?'#ac450d':'#086653'}/>
+      })}
+    </svg>
+    <div>$0</div>
+    <input type="range" aria-label="Projection month" aria-valuetext={date(index)} min={0} max={count}
+      value={index} onChange={event=>setIndex(event.target.valueAsNumber)}/>
+    <div className="ends"><span>Today</span><span>{date(count)}</span></div>
+    <div className="readout" aria-live="polite">
+      <strong>{date(index)}</strong>
+      {paths.map((plan,path)=>{
+        const amount=balance(plan,index)
+        return <div key={path}>{labels[path]} <b>{amount===null?'Unavailable':money(amount)}</b></div>
+      })}
+    </div>
+    {paths.map((plan,path)=><div className="line" key={path}>{labels[path]}
+      <b>{plan.payoff?'Payoff '+month(plan.payoff):plan.status}</b></div>)}
+    {avalanche.interest!==null && snowball.interest!==null &&
+      bars('Estimated total interest',[avalanche.interest,snowball.interest],Math.max(1,avalanche.interest,snowball.interest))}
+    {allocations.every(Boolean) && <><h3>Payments for {date(1)}</h3>
+      {slots.map(slot=><React.Fragment key={slot}>{bars('Card '+slot,allocations.map(paid=>paid[slot]),largest)}</React.Fragment>)}
+    </>}
+  </section>
+}
 function Schedule({title,plan}:{title:string,plan:Plan}){
   return <section><small>{title}</small><h2>{plan.payoff?month(plan.payoff):plan.status}</h2>
     {plan.interest!==null && <p>{money(plan.interest)} estimated interest</p>}
     {plan.gap>0 && <p>Increase the monthly budget by {money(plan.gap)} to cover minimums.</p>}
-    {plan.rows.length>0 && <><strong>Next payments</strong>
-      {Object.entries(plan.rows[0].paid).map(([slot,value])=><div className="line" key={slot}>Card {slot}<b>{money(value)}</b></div>)}
+    {plan.rows.length>0 && <>
       <details><summary>Monthly projections</summary><div className="scroll">
       {plan.rows.map(row=><div key={row.month}><p>{month(row.month)} &middot; {money(row.balance)} left</p>
         <meter max={Math.max(1,...plan.rows.map(item=>item.balance))} value={row.balance}/>
@@ -232,7 +294,7 @@ function Dashboard(){
     <section className="hero"><small>CURRENT BALANCE</small><h1>{report?money(report.debt):'...'}</h1>
     {report?.usage!=null && <><meter max="100" value={Math.min(report.usage,100)}/><p>{report.usage}% credit utilization</p></>}
     <form key={budget} onSubmit={save('budgets')}><Amount name="monthly" label="Monthly budget including minimums ($)" value={budget}/><button>Save budget</button></form></section>
-    <section key={revision}><h2>Your cards</h2><p>Use the numbered slots only. Never enter card numbers, SSNs or banking credentials.</p>
+    <section key={revision}><h2>Your cards</h2><p>Enter the balance, purchase APR, minimum payment and limit from your latest statement. Use a numbered slot for each card. Never enter card numbers, SSNs or banking credentials.</p>
     {cards.map(card=><article key={card.slot}><div className="line"><b>Card {card.slot}</b>{money(card.balance)}</div>
       <p>{card.apr/100}% APR &middot; {report?.individual[card.slot]}% used</p>
       <details><summary>Update card</summary>{edit(card.slot,card)}</details>
@@ -243,7 +305,8 @@ function Dashboard(){
       <p>Starting {month(start)}. Estimates assume monthly interest, fixed APRs and minimums, and no new spending or fees. Actual statements may differ. Update balances to reconcile changes.</p>
       <section><form onSubmit={save('trial')}><Amount label="What if I paid each month ($)" name="monthly"/><button>Simulate</button></form>
       {trial!==null && <p>Previewing {money(trial)} per month <button onClick={()=>setTrial(null)}>Reset</button></p>}</section>
-      {report && <div className="grid"><Schedule title="Avalanche" plan={report.avalanche}/><Schedule title="Snowball" plan={report.snowball}/></div>}</>}
+      {report && <><Comparison report={report} key={revision+'-'+trial}/>
+        <div className="grid"><Schedule title="Avalanche" plan={report.avalanche}/><Schedule title="Snowball" plan={report.snowball}/></div></>}</>}
     <section><h2>Recent payments</h2>{!payments.length && <p>Record payments from your cards above.</p>}
       {payments.map((item,index)=><div className="line" key={index}>{item.posted.slice(0,10)} &middot; Card {item.slot}<b>{money(item.amount)}</b></div>)}</section>
     <section><h2>Credit score history</h2><form onSubmit={save('scores')}>

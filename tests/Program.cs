@@ -8,6 +8,14 @@ void Check(bool valid, string name)
 }
 var first = new Card(1,10000,1200,1000,10000);
 var second = new Card(2,3000,0,1000,90000);
+if (args.Contains("--chart-fixtures"))
+{
+    Console.WriteLine(JsonSerializer.Serialize(new {
+        cards = new[] { first, second },
+        plans = new[] { 1500, 5000, 15000 }.ToDictionary(budget => budget, budget => Run(budget,first,second))
+    }, JsonSerializerOptions.Web));
+    return;
+}
 var plan = Run(6000,first).Avalanche;
 Check(plan.Payoff == start.AddMonths(1) && plan.Interest == 141 && plan.Rows.Last().Paid[1] == 4141,"rollover");
 var both = Run(5000,first,second);
